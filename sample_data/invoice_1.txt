@@ -1,0 +1,7 @@
+Invoice #INV-1001
+From: Acme Corporation
+Invoice Date: 2026-03-01
+Due Date: 2026-03-31
+Currency: USD
+Tax: 120.50
+Total Amount Due: 1200.50
