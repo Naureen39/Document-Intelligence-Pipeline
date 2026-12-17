@@ -1,0 +1,142 @@
+# Document Intelligence Pipeline
+
+An asynchronous pipeline that turns raw invoice text into validated, structured JSON. The service is split into an API, a queue, a worker and a database, each in its own container, so ingestion and processing scale and fail independently. The current extractor is rule-based. The pipeline around it is built so a model-based extractor can replace it without touching the API.
+
+## Architecture
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant A as API
+    participant P as Postgres
+    participant Q as Redis
+    participant W as Worker
+    C->>A: POST /ingest (raw_text or file)
+    A->>P: insert job, status QUEUED
+    A->>Q: RPUSH job_id and input_text
+    A-->>C: job_id, QUEUED
+    W->>Q: BLPOP
+    W->>P: status PROCESSING
+    W->>W: extract fields and build summary
+    W->>P: save result, status COMPLETED
+    C->>A: GET /result/job_id
+    A->>P: read job
+    A-->>C: status, summary, extraction
+```
+
+Job lifecycle:
+
+```mermaid
+stateDiagram-v2
+    [*] --> QUEUED: ingest
+    QUEUED --> PROCESSING: worker picks up job
+    PROCESSING --> COMPLETED: extraction saved
+    PROCESSING --> FAILED: exception, error stored
+    COMPLETED --> [*]
+    FAILED --> [*]
+```
+
+| Component | Responsibility |
+|---|---|
+| `api` | Validates input, writes the job row, enqueues the payload, serves results |
+| `worker` | Consumes the queue, runs extraction, validates against the shared schema, records the outcome |
+| `shared` | Pydantic models used by both services, so the contract lives in one place |
+| `redis` | FIFO job queue (`RPUSH` / `BLPOP`) |
+| `postgres` | Durable job state, input text, result JSON, summary and error |
+
+## Request flow
+
+1. The client sends `raw_text` or a file to `POST /ingest`. Input that is empty returns HTTP 400.
+2. The API creates a UUID job id, inserts the row with status `QUEUED` and pushes `{job_id, input_text}` onto Redis.
+3. The worker pops the job and sets `PROCESSING`.
+4. The extractor produces an `InvoiceExtraction`, and a summary is generated.
+5. The worker stores the result with status `COMPLETED`. An exception sets `FAILED` and stores the error text.
+6. The client polls `GET /result/{job_id}`. An unknown id returns HTTP 404.
+
+## API
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/health` | Returns `{"status": "ok"}` |
+| POST | `/ingest` | Form fields `raw_text` or `file`. Returns `{job_id, status}` |
+| GET | `/result/{job_id}` | Returns status, summary, extraction and error |
+
+## Data contract
+
+| Field | Type | Required |
+|---|---|---|
+| `document_type` | string, default `invoice` | yes |
+| `invoice_number` | string | yes |
+| `invoice_date` | string, `YYYY-MM-DD` | yes |
+| `vendor_name` | string | yes |
+| `currency` | string | yes |
+| `total_amount` | float | yes |
+| `due_date`, `tax_amount` | string, float | filled when found |
+| `line_items`, `po_number`, `billing_address`, `shipping_address`, `payment_terms` | optional | in the schema, not yet extracted |
+| `confidence_score` | float 0 to 1 | fixed at 0.7 |
+
+Fields that cannot be found fall back to `UNKNOWN`, `UNKNOWN_VENDOR`, `1970-01-01`, `USD` and `0.0`, so a downstream consumer should treat those values as "not found".
+
+## Design decisions
+
+- **Queue between API and worker.** The API returns as soon as the job is stored, and slow or failing extraction never blocks a request.
+- **Postgres as the source of truth.** Job status survives a worker restart. Redis only carries work.
+- **Shared schema package.** Both services import the same models, so a change to the contract is made once.
+- **Rule-based extractor first.** Regular expressions keep the behaviour easy to test while the service boundaries are settled.
+
+## Run it
+
+```
+cp .env.example .env
+docker compose up --build
+curl http://localhost:8000/health
+```
+
+Submit an invoice and read the result:
+
+```
+curl -X POST http://localhost:8000/ingest \
+  -F $'raw_text=Invoice #INV-1001
+From: Acme Corporation
+Invoice Date: 2026-03-01
+Currency: USD
+Total Amount Due: 1200.50'
+
+curl http://localhost:8000/result/<job_id>
+```
+
+You can also upload a text file with `-F "file=@sample_data/invoice_1.txt"`.
+
+## Tests
+
+```
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt -r requirements-dev.txt
+python -m pytest -q
+```
+
+The tests use Python 3.10 or newer (the Docker images use 3.11). The API tests replace the database and the queue with stubs, so they need no running services. They cover the field extraction, the defaults when nothing matches, and the `/health`, `/ingest` and `/result` endpoints.
+
+## Repository layout
+
+```
+api/            FastAPI app, database and queue clients
+worker/         queue consumer, extraction rules, database updates
+shared/         schemas shared by both services
+docs/           architecture notes
+infra/k8s/      placeholder for Kubernetes manifests
+sample_data/    example invoice
+tests/          pytest suite
+docker-compose.yml
+```
+
+## Limitations
+
+- Extraction is a set of regular expressions. It works on plain-text English invoices that follow a labelled layout and will miss other formats. Each field should sit on its own line, because the vendor name is read up to the next punctuation mark.
+- PDFs and images are not parsed. A binary upload is stored as a placeholder string.
+- Line items, addresses, PO number and payment terms exist in the schema but are never filled in.
+- The confidence score is a fixed value of 0.7, not a measured one.
+- There is no authentication, no retry for failed jobs and no job listing endpoint.
+- The Kubernetes folder only holds a placeholder README.
+- The tests stub the database and queue. The full Docker Compose stack is not covered by automated tests.
