@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 from uuid import uuid4
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
@@ -8,12 +9,13 @@ from api.app.db import create_job, get_job, init_db
 from api.app.queue import enqueue
 from shared.schemas import JobCreateResponse, JobResultResponse
 
-app = FastAPI(title="Document Intelligence API")
-
-
-@app.on_event("startup")
-def startup() -> None:
+@asynccontextmanager
+async def lifespan(app: FastAPI):
     init_db()
+    yield
+
+
+app = FastAPI(title="Document Intelligence API", lifespan=lifespan)
 
 
 @app.get("/health")
