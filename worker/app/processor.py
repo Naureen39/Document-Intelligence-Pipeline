@@ -11,7 +11,11 @@ TOTAL_RE = re.compile(r"(?:total|amount due)[^\d]*([0-9]+(?:\.[0-9]{1,2})?)", re
 DUE_RE = re.compile(r"(?:due|due date)[^\d]*(20\d{2}-\d{2}-\d{2})", re.IGNORECASE)
 TAX_RE = re.compile(r"(?:tax)[^\d]*([0-9]+(?:\.[0-9]{1,2})?)", re.IGNORECASE)
 CURRENCY_RE = re.compile(r"\b(USD|EUR|GBP|INR|AED|JPY|CAD|AUD)\b", re.IGNORECASE)
-VENDOR_RE = re.compile(r"(?:from|vendor|seller)\s*[:\-]?\s*([A-Za-z0-9 .,&'-]{3,60})", re.IGNORECASE)
+VENDOR_RE = re.compile(
+    r"(?:from|vendor|seller)\s*[:\-]?\s*([A-Za-z0-9 .,&'-]{3,60}?)"
+    r"(?=\s+(?:invoice|inv|date|due|currency|total|tax|amount)\b|\s*$)",
+    re.IGNORECASE | re.MULTILINE,
+)
 
 
 def _extract(pattern: re.Pattern, text: str) -> str | None:

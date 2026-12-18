@@ -39,3 +39,16 @@ def test_summary_text():
     assert "INV-1001" in summary
     assert "Acme Corporation" in summary
     assert "USD 1200.50" in summary
+
+
+def test_vendor_stops_at_next_field_on_one_line():
+    text = "Invoice #INV-1001 From: Acme Corporation Invoice Date: 2026-03-01 Currency: USD Total Amount Due: 1200.50"
+    result = extract_invoice(text)
+    assert result.vendor_name == "Acme Corporation"
+    assert result.invoice_date == "2026-03-01"
+    assert result.total_amount == pytest.approx(1200.50)
+
+
+def test_vendor_on_its_own_line_still_works():
+    result = extract_invoice("Invoice #A2\nVendor: Blue Ridge Supplies, Inc.\nTotal: 99.00")
+    assert result.vendor_name == "Blue Ridge Supplies, Inc."
