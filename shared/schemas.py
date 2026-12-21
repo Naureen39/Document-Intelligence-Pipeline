@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -34,3 +35,15 @@ class JobResultResponse(BaseModel):
     summary: str | None = None
     extraction: InvoiceExtraction | None = None
     error: str | None = None
+
+
+class JobListItem(BaseModel):
+    job_id: str
+    status: str
+    summary: str | None = None
+    created_at: datetime | None = None
+
+
+class JobListResponse(BaseModel):
+    count: int
+    jobs: list[JobListItem]
