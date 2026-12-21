@@ -3,11 +3,11 @@ from __future__ import annotations
 from contextlib import asynccontextmanager
 from uuid import uuid4
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 
-from api.app.db import create_job, get_job, init_db
+from api.app.db import create_job, get_job, init_db, list_jobs
 from api.app.queue import enqueue
-from shared.schemas import JobCreateResponse, JobResultResponse
+from shared.schemas import JobCreateResponse, JobListItem, JobListResponse, JobResultResponse
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -16,6 +16,8 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Document Intelligence API", lifespan=lifespan)
+
+VALID_STATUSES = {"QUEUED", "PROCESSING", "COMPLETED", "FAILED"}
 
 
 @app.get("/health")
@@ -56,3 +58,22 @@ def result(job_id: str) -> JobResultResponse:
         extraction=row.get("result_json"),
         error=row.get("error"),
     )
+
+
+@app.get("/jobs", response_model=JobListResponse)
+def jobs(
+    status: str | None = Query(default=None),
+    limit: int = Query(default=20, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+) -> JobListResponse:
+    if status is not None:
+        status = status.upper()
+        if status not in VALID_STATUSES:
+            raise HTTPException(status_code=400, detail="Unknown status")
+
+    rows = list_jobs(limit, offset, status)
+    items = [
+        JobListItem(job_id=r["id"], status=r["status"], summary=r.get("summary"), created_at=r.get("created_at"))
+        for r in rows
+    ]
+    return JobListResponse(count=len(items), jobs=items)

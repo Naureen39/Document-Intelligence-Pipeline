@@ -61,3 +61,45 @@ def test_result_completed(client, monkeypatch):
     body = client.get("/result/j1").json()
     assert body["status"] == "COMPLETED"
     assert body["extraction"]["invoice_number"] == "INV-1"
+
+
+SAMPLE_ROWS = [
+    {"id": "j2", "status": "COMPLETED", "summary": "second", "created_at": None},
+    {"id": "j1", "status": "FAILED", "summary": None, "created_at": None},
+]
+
+
+def test_jobs_lists_rows(client, monkeypatch):
+    seen = {}
+
+    def fake_list(limit, offset, status):
+        seen.update(limit=limit, offset=offset, status=status)
+        return SAMPLE_ROWS
+
+    monkeypatch.setattr(main, "list_jobs", fake_list)
+    body = client.get("/jobs").json()
+    assert body["count"] == 2
+    assert [j["job_id"] for j in body["jobs"]] == ["j2", "j1"]
+    assert seen == {"limit": 20, "offset": 0, "status": None}
+
+
+def test_jobs_status_filter_is_upper_cased(client, monkeypatch):
+    seen = {}
+
+    def fake_list(limit, offset, status):
+        seen["status"] = status
+        return []
+
+    monkeypatch.setattr(main, "list_jobs", fake_list)
+    assert client.get("/jobs", params={"status": "failed"}).status_code == 200
+    assert seen["status"] == "FAILED"
+
+
+def test_jobs_rejects_unknown_status(client):
+    assert client.get("/jobs", params={"status": "DONE"}).status_code == 400
+
+
+def test_jobs_rejects_bad_paging(client):
+    assert client.get("/jobs", params={"limit": 0}).status_code == 422
+    assert client.get("/jobs", params={"limit": 101}).status_code == 422
+    assert client.get("/jobs", params={"offset": -1}).status_code == 422
