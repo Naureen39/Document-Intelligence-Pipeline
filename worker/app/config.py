@@ -11,6 +11,9 @@ REDIS_HOST = os.getenv("REDIS_HOST", "redis")
 REDIS_PORT = int(os.getenv("REDIS_PORT", "6379"))
 QUEUE_NAME = os.getenv("QUEUE_NAME", "doc_jobs")
 
+MAX_ATTEMPTS = int(os.getenv("MAX_ATTEMPTS", "3"))
+RETRY_DELAY_SECONDS = float(os.getenv("RETRY_DELAY_SECONDS", "1"))
+
 
 def postgres_dsn() -> str:
     return (
