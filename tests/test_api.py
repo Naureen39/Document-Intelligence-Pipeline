@@ -103,3 +103,22 @@ def test_jobs_rejects_bad_paging(client):
     assert client.get("/jobs", params={"limit": 0}).status_code == 422
     assert client.get("/jobs", params={"limit": 101}).status_code == 422
     assert client.get("/jobs", params={"offset": -1}).status_code == 422
+
+
+def test_oversized_file_is_rejected(client, monkeypatch):
+    monkeypatch.setattr(main, "MAX_UPLOAD_BYTES", 10)
+    response = client.post("/ingest", files={"file": ("big.txt", b"x" * 50, "text/plain")})
+    assert response.status_code == 413
+    assert client.calls["queued"] == []
+
+
+def test_oversized_text_is_rejected(client, monkeypatch):
+    monkeypatch.setattr(main, "MAX_UPLOAD_BYTES", 10)
+    response = client.post("/ingest", data={"raw_text": "y" * 50})
+    assert response.status_code == 413
+
+
+def test_file_at_the_limit_is_accepted(client, monkeypatch):
+    monkeypatch.setattr(main, "MAX_UPLOAD_BYTES", 10)
+    response = client.post("/ingest", files={"file": ("ok.txt", b"x" * 10, "text/plain")})
+    assert response.status_code == 200

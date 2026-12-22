@@ -5,6 +5,7 @@ from uuid import uuid4
 
 from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 
+from api.app.config import MAX_UPLOAD_BYTES
 from api.app.db import create_job, get_job, init_db, list_jobs
 from api.app.queue import enqueue
 from shared.schemas import JobCreateResponse, JobListItem, JobListResponse, JobResultResponse
@@ -30,9 +31,14 @@ async def ingest(raw_text: str | None = Form(default=None), file: UploadFile | N
     if not raw_text and not file:
         raise HTTPException(status_code=400, detail="Provide raw_text or file")
 
+    if raw_text and len(raw_text.encode("utf-8")) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="Input is too large")
+
     input_text = raw_text or ""
     if file:
-        content = await file.read()
+        content = await file.read(MAX_UPLOAD_BYTES + 1)
+        if len(content) > MAX_UPLOAD_BYTES:
+            raise HTTPException(status_code=413, detail="File is too large")
         if not input_text:
             input_text = content.decode("utf-8", errors="ignore").strip()
         if not input_text:
