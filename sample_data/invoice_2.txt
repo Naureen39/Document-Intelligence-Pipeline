@@ -1,0 +1,9 @@
+Invoice #INV-2044
+Vendor: Blue Ridge Supplies, Inc.
+Invoice Date: 2026-04-12
+Due Date: 2026-05-12
+Currency: EUR
+PO Number: PO-7731
+Payment Terms: Net 30
+Tax: 45.00
+Total Amount Due: 545.00

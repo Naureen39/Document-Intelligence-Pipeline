@@ -17,6 +17,12 @@ VENDOR_RE = re.compile(
     re.IGNORECASE | re.MULTILINE,
 )
 
+PO_RE = re.compile(
+    r"\b(?:PO|P\.O\.|purchase order)\b(?:\s*(?:number|no\.?|#))?[\s#:.-]*((?=[A-Z0-9-]*\d)[A-Z0-9][A-Z0-9-]{2,})",
+    re.IGNORECASE,
+)
+TERMS_RE = re.compile(r"payment terms?\s*[:\-]?\s*([A-Za-z0-9 ]{3,30}?)\s*$", re.IGNORECASE | re.MULTILINE)
+
 
 def _extract(pattern: re.Pattern, text: str) -> str | None:
     m = pattern.search(text)
@@ -47,6 +53,8 @@ def extract_invoice(text: str) -> InvoiceExtraction:
         total_amount=total_amount,
         due_date=due_date,
         tax_amount=tax_amount,
+        po_number=_extract(PO_RE, text),
+        payment_terms=_extract(TERMS_RE, text),
         confidence_score=0.7,
     )
     return extraction

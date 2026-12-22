@@ -52,3 +52,32 @@ def test_vendor_stops_at_next_field_on_one_line():
 def test_vendor_on_its_own_line_still_works():
     result = extract_invoice("Invoice #A2\nVendor: Blue Ridge Supplies, Inc.\nTotal: 99.00")
     assert result.vendor_name == "Blue Ridge Supplies, Inc."
+
+
+SAMPLE_2 = Path(__file__).resolve().parent.parent / "sample_data" / "invoice_2.txt"
+
+
+def test_second_sample_has_po_and_terms():
+    result = extract_invoice(SAMPLE_2.read_text())
+    assert result.invoice_number == "INV-2044"
+    assert result.vendor_name == "Blue Ridge Supplies, Inc."
+    assert result.currency == "EUR"
+    assert result.po_number == "PO-7731"
+    assert result.payment_terms == "Net 30"
+    assert result.total_amount == pytest.approx(545.00)
+
+
+def test_purchase_order_spelled_out():
+    result = extract_invoice("Invoice #B7\nPurchase Order #4500012\nTotal: 10")
+    assert result.po_number == "4500012"
+
+
+def test_po_box_is_not_a_po_number():
+    result = extract_invoice("Invoice #B8\nFrom: Acme Ltd, PO Box 12\nTotal: 10")
+    assert result.po_number is None
+
+
+def test_missing_po_and_terms_are_none():
+    result = extract_invoice("Invoice #B9\nTotal: 10")
+    assert result.po_number is None
+    assert result.payment_terms is None
