@@ -4,7 +4,6 @@ import re
 
 from shared.schemas import InvoiceExtraction
 
-
 INVOICE_NUMBER_RE = re.compile(r"(?:invoice|inv)[\s#:-]*([A-Z0-9-]+)", re.IGNORECASE)
 DATE_RE = re.compile(r"(20\d{2}-\d{2}-\d{2})")
 TOTAL_RE = re.compile(r"(?:total|amount due)[^\d]*([0-9]+(?:\.[0-9]{1,2})?)", re.IGNORECASE)

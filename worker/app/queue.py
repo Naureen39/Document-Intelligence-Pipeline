@@ -6,7 +6,6 @@ import redis
 
 from worker.app.config import QUEUE_NAME, REDIS_HOST, REDIS_PORT
 
-
 _client = redis.Redis(host=REDIS_HOST, port=REDIS_PORT, decode_responses=True)
 
 

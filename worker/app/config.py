@@ -1,6 +1,5 @@
 import os
 
-
 POSTGRES_DB = os.getenv("POSTGRES_DB", "docintel")
 POSTGRES_USER = os.getenv("POSTGRES_USER", "docintel")
 POSTGRES_PASSWORD = os.getenv("POSTGRES_PASSWORD", "docintel")

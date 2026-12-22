@@ -18,4 +18,5 @@ jobs:
             requirements.txt
             requirements-dev.txt
       - run: pip install -r requirements.txt -r requirements-dev.txt
+      - run: ruff check .
       - run: python -m pytest -q

@@ -1,4 +1,4 @@
-.PHONY: up down logs test
+.PHONY: up down logs lint test
 
 up:
 	cp -n .env.example .env
@@ -9,6 +9,9 @@ down:
 
 logs:
 	docker compose logs -f
+
+lint:
+	ruff check .
 
 test:
 	pip install -r requirements.txt -r requirements-dev.txt

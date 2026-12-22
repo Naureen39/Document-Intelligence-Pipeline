@@ -10,6 +10,7 @@ from api.app.db import create_job, get_job, init_db, list_jobs
 from api.app.queue import enqueue
 from shared.schemas import JobCreateResponse, JobListItem, JobListResponse, JobResultResponse
 
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
@@ -27,7 +28,10 @@ def health() -> dict[str, str]:
 
 
 @app.post("/ingest", response_model=JobCreateResponse)
-async def ingest(raw_text: str | None = Form(default=None), file: UploadFile | None = File(default=None)) -> JobCreateResponse:
+async def ingest(
+    raw_text: str | None = Form(default=None),
+    file: UploadFile | None = File(default=None),
+) -> JobCreateResponse:
     if not raw_text and not file:
         raise HTTPException(status_code=400, detail="Provide raw_text or file")
 
