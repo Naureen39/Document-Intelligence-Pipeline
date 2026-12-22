@@ -1,9 +1,5 @@
-# Kubernetes Manifests (Week 4)
+# Kubernetes
 
-This folder is reserved for Kubernetes manifests to be added in Week 4:
-- Namespace
-- ConfigMap and Secret
-- Deployments: API, worker, Redis, Postgres
-- Services: API, Redis, Postgres
+There are no Kubernetes manifests in this repository yet. Docker Compose (`docker-compose.yml` at the repository root) is the supported way to run the services.
 
-For Week 1, Docker Compose is the local runtime path.
+A Kubernetes setup would need a Deployment for the API and one for the worker, Services for the API, Redis and Postgres, and a ConfigMap and Secret for the variables listed in `docs/ARCHITECTURE.md`.
