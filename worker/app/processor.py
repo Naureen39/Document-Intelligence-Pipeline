@@ -31,33 +31,48 @@ def _extract(pattern: re.Pattern, text: str) -> str | None:
     return m.group(1).strip()
 
 
+WEIGHTS = {
+    "invoice_number": 0.15,
+    "invoice_date": 0.15,
+    "vendor_name": 0.15,
+    "currency": 0.15,
+    "total_amount": 0.15,
+    "due_date": 0.10,
+    "tax_amount": 0.05,
+    "po_number": 0.05,
+    "payment_terms": 0.05,
+}
+
+
 def extract_invoice(text: str) -> InvoiceExtraction:
-    invoice_number = _extract(INVOICE_NUMBER_RE, text) or "UNKNOWN"
-    invoice_date = _extract(DATE_RE, text) or "1970-01-01"
-    vendor_name = _extract(VENDOR_RE, text) or "UNKNOWN_VENDOR"
-    currency = (_extract(CURRENCY_RE, text) or "USD").upper()
+    raw = {
+        "invoice_number": _extract(INVOICE_NUMBER_RE, text),
+        "invoice_date": _extract(DATE_RE, text),
+        "vendor_name": _extract(VENDOR_RE, text),
+        "currency": _extract(CURRENCY_RE, text),
+        "total_amount": _extract(TOTAL_RE, text),
+        "due_date": _extract(DUE_RE, text),
+        "tax_amount": _extract(TAX_RE, text),
+        "po_number": _extract(PO_RE, text),
+        "payment_terms": _extract(TERMS_RE, text),
+    }
+    # Share of the weighted fields that were actually found in the text.
+    # It says how complete the extraction is, not whether the values are right.
+    confidence = round(sum(w for name, w in WEIGHTS.items() if raw[name] is not None), 2)
 
-    total_amount_raw = _extract(TOTAL_RE, text)
-    total_amount = float(total_amount_raw) if total_amount_raw else 0.0
-
-    due_date = _extract(DUE_RE, text)
-    tax_amount_raw = _extract(TAX_RE, text)
-    tax_amount = float(tax_amount_raw) if tax_amount_raw else None
-
-    extraction = InvoiceExtraction(
+    return InvoiceExtraction(
         document_type="invoice",
-        invoice_number=invoice_number,
-        invoice_date=invoice_date,
-        vendor_name=vendor_name,
-        currency=currency,
-        total_amount=total_amount,
-        due_date=due_date,
-        tax_amount=tax_amount,
-        po_number=_extract(PO_RE, text),
-        payment_terms=_extract(TERMS_RE, text),
-        confidence_score=0.7,
+        invoice_number=raw["invoice_number"] or "UNKNOWN",
+        invoice_date=raw["invoice_date"] or "1970-01-01",
+        vendor_name=raw["vendor_name"] or "UNKNOWN_VENDOR",
+        currency=(raw["currency"] or "USD").upper(),
+        total_amount=float(raw["total_amount"]) if raw["total_amount"] else 0.0,
+        due_date=raw["due_date"],
+        tax_amount=float(raw["tax_amount"]) if raw["tax_amount"] else None,
+        po_number=raw["po_number"],
+        payment_terms=raw["payment_terms"],
+        confidence_score=confidence,
     )
-    return extraction
 
 
 def make_summary(extraction: InvoiceExtraction) -> str:

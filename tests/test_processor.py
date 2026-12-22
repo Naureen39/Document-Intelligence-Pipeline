@@ -81,3 +81,21 @@ def test_missing_po_and_terms_are_none():
     result = extract_invoice("Invoice #B9\nTotal: 10")
     assert result.po_number is None
     assert result.payment_terms is None
+
+
+def test_confidence_for_complete_invoice():
+    assert extract_invoice(SAMPLE_2.read_text()).confidence_score == pytest.approx(1.0)
+
+
+def test_confidence_for_first_sample():
+    assert extract_invoice(SAMPLE.read_text()).confidence_score == pytest.approx(0.9)
+
+
+def test_confidence_is_zero_when_nothing_found():
+    assert extract_invoice("hello world").confidence_score == 0.0
+
+
+def test_confidence_grows_with_more_fields():
+    few = extract_invoice("Invoice #C1").confidence_score
+    more = extract_invoice("Invoice #C1\nTotal: 10\nCurrency: USD").confidence_score
+    assert 0.0 < few < more <= 1.0
