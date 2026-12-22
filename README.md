@@ -78,9 +78,9 @@ The worker tries each job up to `MAX_ATTEMPTS` times (default 3), waiting `RETRY
 | `vendor_name` | string | yes |
 | `currency` | string | yes |
 | `total_amount` | float | yes |
-| `due_date`, `tax_amount` | string, float | filled when found |
-| `line_items`, `po_number`, `billing_address`, `shipping_address`, `payment_terms` | optional | in the schema, not yet extracted |
-| `confidence_score` | float 0 to 1 | fixed at 0.7 |
+| `due_date`, `tax_amount`, `po_number`, `payment_terms` | string, float, string, string | filled when found |
+| `line_items`, `billing_address`, `shipping_address` | optional | in the schema, not yet extracted |
+| `confidence_score` | float 0 to 1 | weighted share of fields found |
 
 Fields that cannot be found fall back to `UNKNOWN`, `UNKNOWN_VENDOR`, `1970-01-01`, `USD` and `0.0`, so a downstream consumer should treat those values as "not found".
 
@@ -121,6 +121,7 @@ python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt -r requirements-dev.txt
 python -m pytest -q
+ruff check .
 ```
 
 The tests use Python 3.10 or newer (the Docker images use 3.11). The API tests replace the database and the queue with stubs, so they need no running services. They cover the field extraction, the defaults when nothing matches, and the `/health`, `/ingest` and `/result` endpoints.
@@ -141,9 +142,10 @@ docker-compose.yml
 ## Limitations
 
 - Extraction is a set of regular expressions. It works on plain-text English invoices that follow a labelled layout and will miss other formats. The vendor name stops at the next field label, so a vendor whose name contains a word such as Total or Invoice is cut short.
+- Uploads and text larger than 1 MB (`MAX_UPLOAD_BYTES`) are rejected with HTTP 413.
 - PDFs and images are not parsed. A binary upload is stored as a placeholder string.
-- Line items, addresses, PO number and payment terms exist in the schema but are never filled in.
-- The confidence score is a fixed value of 0.7, not a measured one.
+- Line items and addresses exist in the schema but are never filled in. The PO number and payment terms are only picked up when they are labelled, for example `PO Number: PO-7731` and `Payment Terms: Net 30`.
+- The confidence score is the weighted share of fields found in the text. It measures completeness, not whether the values are correct.
 - There is no authentication. Jobs are not separated per user.
 - Failed jobs are retried (3 attempts, 1 second apart by default) with the whole job repeated. The extractor is deterministic, so retries help with transient failures such as a database outage, not with input it cannot parse.
 - The Kubernetes folder only holds a placeholder README.
